@@ -161,6 +161,7 @@ urlpatterns = [
     path('organizations/<int:pk>/reactivate/', OrganizationReactivateView.as_view(), name='organization_reactivate'),
     path('organizations/<int:organization_id>/approve/', views.approve_organization, name='approve_organization'),
     path('organizations/<int:organization_id>/renew/', views.renew_organization, name='renew_organization'),
+    path('export-organizations/', views.export_organizations, name='export_organizations'),
 
     # Organization Certificate
     path('certificates/<int:certificate_id>/details/', views.certificate_details, name='certificate_details'),

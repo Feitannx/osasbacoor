@@ -8504,6 +8504,7 @@ def export_scholarship_applications(request):
             )
 
             # Apply filters based on export options
+            scholarship_id = None
             if export_option == 'scholarship':
                 scholarship_id = request.POST.get('scholarship')
                 if scholarship_id and scholarship_id != '':
@@ -8602,6 +8603,36 @@ def export_scholarship_applications(request):
 
             sheet = workbook['Annex 1']
 
+            # Determine the title based on export option
+            title_text = ""
+
+            if export_option == 'all':
+                title_text = "LIST OF ALL APPLICANTS"
+            else:
+                scholarship_name = ""
+
+                if export_option == 'scholarship':
+                    # Get scholarship ID from the 'scholarship' field
+                    scholarship_id = request.POST.get('scholarship')
+                elif export_option == 'scholarship-status':
+                    # Get scholarship ID from the 'scholarship_status' field
+                    scholarship_id = request.POST.get('scholarship_status')
+                else:
+                    scholarship_id = None
+
+                if scholarship_id and scholarship_id != '':
+                    try:
+                        from .models import Scholarship  # Adjust import based on your app structure
+                        scholarship = Scholarship.objects.get(id=scholarship_id)
+                        scholarship_name = scholarship.name.upper()
+                    except Scholarship.DoesNotExist:
+                        scholarship_name = "SELECTED"
+
+                title_text = f"LIST OF {scholarship_name} APPLICANTS" if scholarship_name else "LIST OF APPLICANTS"
+
+            # Update the title (handling merged cells)
+            update_title_cell(sheet, title_text)
+
             # Data starts at row 13
             data_start_row = 13
 
@@ -8662,7 +8693,8 @@ def export_scholarship_applications(request):
                     if student.birth_date:
                         try:
                             if isinstance(student.birth_date, str):
-                                date_str = student.birth_date.split()[0] if ' ' in student.birth_date else student.birth_date
+                                date_str = student.birth_date.split()[
+                                    0] if ' ' in student.birth_date else student.birth_date
                                 for fmt in ['%Y-%m-%d', '%m/%d/%Y', '%d/%m/%Y', '%Y/%m/%d']:
                                     try:
                                         birthdate = datetime.strptime(date_str, fmt)
@@ -8732,7 +8764,27 @@ def export_scholarship_applications(request):
 
             # Generate filename with timestamp
             timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
-            filename = f"Scholarship_Applications_{timestamp}.xlsx"
+
+            # Custom filename based on export type
+            if export_option == 'all':
+                filename = f"All_Applications_{timestamp}.xlsx"
+            else:
+                scholarship_name = "Selected"
+                if export_option == 'scholarship':
+                    scholarship_id = request.POST.get('scholarship')
+                else:
+                    scholarship_id = request.POST.get('scholarship_status')
+
+                if scholarship_id and scholarship_id != '':
+                    try:
+                        from .models import Scholarship
+                        scholarship = Scholarship.objects.get(id=scholarship_id)
+                        scholarship_name = scholarship.name.replace(' ', '_')
+                    except:
+                        pass
+
+                filename = f"{scholarship_name}_Applications_{timestamp}.xlsx"
+
             response['Content-Disposition'] = f'attachment; filename="{filename}"'
 
             # Save workbook to response
@@ -8745,9 +8797,44 @@ def export_scholarship_applications(request):
             import traceback
             error_trace = traceback.format_exc()
             print(f"Export error: {str(e)}")
+            print(error_trace)
             return HttpResponse(f"Error during export: {str(e)}", status=500)
 
     return HttpResponse('Invalid request method. Use POST.', status=400)
+
+
+def update_title_cell(sheet, title_text):
+    try:
+        # Check if row 8, column A is part of a merged range
+        target_row = 8
+
+        # Find the merged cell range that contains row 8
+        found_merged_range = None
+        for merged_range in sheet.merged_cells.ranges:
+            if target_row in range(merged_range.min_row, merged_range.max_row + 1):
+                found_merged_range = merged_range
+                break
+
+        if found_merged_range:
+            # This merged range contains row 8
+            # Get the top-left cell of the merged range
+            cell = sheet.cell(row=found_merged_range.min_row, column=found_merged_range.min_col)
+            cell.value = title_text
+            print(f"Updated merged cell at row {found_merged_range.min_row}, column {found_merged_range.min_col}")
+        else:
+            # If no merged range found, check if the specific cell exists
+            # and update it directly
+            cell = sheet.cell(row=target_row, column=1)
+            cell.value = title_text
+            print(f"Updated single cell at row {target_row}, column 1")
+
+    except Exception as e:
+        print(f"Error updating title cell: {e}")
+        # Fallback: try to update the cell directly
+        try:
+            sheet.cell(row=8, column=1, value=title_text)
+        except:
+            pass
 
 
 # -------------------------------------------------- Admission Section -------------------------------------------------
@@ -11944,3 +12031,180 @@ class AccomplishmentReportArchiveView(LoginRequiredMixin, UserPassesTestMixin, V
                 'success': False,
                 'error': f'Failed to archive accomplishment report: {str(e)}'
             }, status=500)
+
+
+@require_POST
+def export_organizations(request):
+    if request.method == 'POST':
+        try:
+            export_option = request.POST.get('export_option', 'all')
+            file_format = request.POST.get('format', 'excel')
+            search_term = request.POST.get('search', '')
+            type_filter = request.POST.get('type_filter', '')
+            status_filter = request.POST.get('status_filter', '')
+
+            # Get custom filters
+            org_type = request.POST.get('organization_type', '')
+            org_status = request.POST.get('organization_status', '')
+
+            # Get date range
+            start_date = request.POST.get('start_date', '')
+            end_date = request.POST.get('end_date', '')
+
+            organizations = Organization.objects.all()
+
+            # Apply filters based on export options
+            if export_option == 'filtered':
+                # Apply search if provided
+                if search_term:
+                    organizations = organizations.filter(
+                        Q(organization_name__icontains=search_term) |
+                        Q(organization_acronym__icontains=search_term) |
+                        Q(organization_email__icontains=search_term) |
+                        Q(username__icontains=search_term)
+                    )
+
+                # Apply type filter if provided
+                if type_filter and type_filter != 'all':
+                    organizations = organizations.filter(organization_type=type_filter)
+
+                # Apply status filter if provided
+                if status_filter and status_filter != 'all':
+                    # Since organization_status is a property, we need to filter in Python
+                    organizations = [
+                        org for org in organizations
+                        if org.organization_status == status_filter
+                    ]
+                    if organizations:
+                        org_ids = [org.id for org in organizations]
+                        organizations = Organization.objects.filter(id__in=org_ids)
+                    else:
+                        organizations = Organization.objects.none()
+
+            elif export_option == 'custom':
+                # Apply custom filters from the form
+                if org_type:
+                    organizations = organizations.filter(organization_type=org_type)
+
+                if org_status:
+                    organizations = [
+                        org for org in organizations
+                        if org.organization_status == org_status
+                    ]
+                    if organizations:
+                        org_ids = [org.id for org in organizations]
+                        organizations = Organization.objects.filter(id__in=org_ids)
+                    else:
+                        organizations = Organization.objects.none()
+
+            # Apply date range if provided
+            if start_date:
+                organizations = organizations.filter(created_at__date__gte=start_date)
+            if end_date:
+                try:
+                    end_date_obj = timezone.datetime.strptime(end_date, '%Y-%m-%d')
+                    end_date_obj = end_date_obj + timezone.timedelta(days=1)
+                    organizations = organizations.filter(created_at__date__lte=end_date_obj)
+                except ValueError:
+                    pass
+
+            # Check if Excel format is selected
+            if file_format == 'excel':
+                # Load the template
+                template_path = os.path.join(settings.STATICFILES_DIRS[0], 'templates', 'OrganizationTemplate.xlsx')
+
+                # If staticfiles_dirs doesn't work, try alternative path
+                if not os.path.exists(template_path):
+                    template_path = os.path.join(settings.BASE_DIR, 'static', 'templates', 'OrganizationTemplate.xlsx')
+
+                if not os.path.exists(template_path):
+                    return HttpResponse("Template file not found", status=500)
+
+                # Load workbook
+                wb = load_workbook(template_path)
+                ws = wb.active  # Get the active sheet (Sheet1)
+
+                start_row = 7
+
+                # Clear existing data rows (from row 7 onwards)
+                max_row = ws.max_row
+                if max_row >= start_row:
+                    for row in range(start_row, max_row + 1):
+                        for col in range(1, 11):  # Columns A to J (1-10)
+                            ws.cell(row=row, column=col, value=None)
+
+                # Write organization data to the template
+                for i, org in enumerate(organizations, start=start_row):
+                    ws.cell(row=i, column=1, value=org.get_organization_type_display() if org.organization_type else '')
+                    ws.cell(row=i, column=2, value=org.organization_name or '')
+                    ws.cell(row=i, column=3, value=org.organization_acronym or '')
+                    ws.cell(row=i, column=4, value=org.organization_description or '')
+                    ws.cell(row=i, column=5, value=org.organization_mission or '')
+                    ws.cell(row=i, column=6, value=org.organization_vision or '')
+                    ws.cell(row=i, column=7, value=org.organization_email or '')
+
+                    # Format dates properly
+                    if org.organization_valid_from:
+                        ws.cell(row=i, column=8, value=org.organization_valid_from.strftime('%Y-%m-%d'))
+                    else:
+                        ws.cell(row=i, column=8, value='')
+
+                    if org.organization_valid_until:
+                        ws.cell(row=i, column=9, value=org.organization_valid_until.strftime('%Y-%m-%d'))
+                    else:
+                        ws.cell(row=i, column=9, value='')
+
+                    # Status
+                    ws.cell(row=i, column=10,
+                            value=org.organization_status.capitalize() if org.organization_status else '')
+
+                # Save workbook to a BytesIO object
+                output = BytesIO()
+                wb.save(output)
+                output.seek(0)
+
+                # Create response with template
+                response = HttpResponse(
+                    output.read(),
+                    content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+                )
+                response['Content-Disposition'] = 'attachment; filename="organizations_export.xlsx"'
+
+                return response
+
+            elif file_format == 'csv':
+                # Prepare data for CSV
+                data = []
+                for org in organizations:
+                    data.append({
+                        'Organization Type': org.get_organization_type_display() if org.organization_type else '',
+                        'Name': org.organization_name or '',
+                        'Acronym': org.organization_acronym or '',
+                        'Description': org.organization_description or '',
+                        'Mission': org.organization_mission or '',
+                        'Vision': org.organization_vision or '',
+                        'Email': org.organization_email or '',
+                        'Valid From': org.organization_valid_from.strftime(
+                            '%Y-%m-%d') if org.organization_valid_from else '',
+                        'Valid Until': org.organization_valid_until.strftime(
+                            '%Y-%m-%d') if org.organization_valid_until else '',
+                        'Status': org.organization_status.capitalize() if org.organization_status else '',
+                    })
+
+                # Create DataFrame
+                df = pd.DataFrame(data)
+
+                response = HttpResponse(content_type='text/csv')
+                response['Content-Disposition'] = 'attachment; filename="organizations_export.csv"'
+                df.to_csv(response, index=False, encoding='utf-8-sig')
+
+                return response
+
+        except Exception as e:
+            import traceback
+            error_trace = traceback.format_exc()
+            print(f"Export error: {str(e)}")
+            print(f"Traceback: {error_trace}")
+            return HttpResponse(f"Error during export: {str(e)}", status=500)
+
+    return HttpResponse('Invalid request', status=400)

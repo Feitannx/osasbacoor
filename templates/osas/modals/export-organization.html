@@ -1,0 +1,96 @@
+<!-- Export Organization Modal -->
+<div id="exportOrganizationModal" class="modal">
+    <div class="export-modal-container">
+        <div class="export-modal-header">
+            <h3 class="export-modal-title">Export Organizations</h3>
+            <button type="button" class="export-modal-close" id="closeOrganizationExport">
+                <i class='bx bx-x'></i>
+            </button>
+        </div>
+        <div class="export-modal-body">
+            <form id="exportOrganizationForm" method="post" action="{% url 'export_organizations' %}">
+                {% csrf_token %}
+                <div class="export-form-group">
+                    <label class="export-form-label">Export Options</label>
+                    <div class="export-radio-group">
+                        <label class="export-radio-label">
+                            <input type="radio" name="export_option" value="all" checked>
+                            <span class="export-radio-custom"></span>
+                            All Organizations
+                        </label>
+                        <label class="export-radio-label">
+                            <input type="radio" name="export_option" value="filtered">
+                            <span class="export-radio-custom"></span>
+                            Filtered Data (Current View)
+                        </label>
+                        <label class="export-radio-label">
+                            <input type="radio" name="export_option" value="custom">
+                            <span class="export-radio-custom"></span>
+                            Custom Selection
+                        </label>
+                    </div>
+                </div>
+
+                <div id="customOrganizationOptions" class="export-form-group" style="display: none;">
+                    <div class="export-form-row">
+                        <div class="export-form-col">
+                            <label class="export-form-label">Organization Type</label>
+                            <select name="organization_type" class="export-form-select">
+                                <option value="">All Types</option>
+                                <option value="student">Student Organization</option>
+                                <option value="sociocultural">Sociocultural Organization</option>
+                            </select>
+                        </div>
+                        <div class="export-form-col">
+                            <label class="export-form-label">Organization Status</label>
+                            <select name="organization_status" class="export-form-select">
+                                <option value="">All Status</option>
+                                <option value="active">Active</option>
+                                <option value="pending">Pending</option>
+                                <option value="inactive">Inactive</option>
+                                <option value="expired">Expired</option>
+                                <option value="rejected">Rejected</option>
+                                <option value="cancelled">Cancelled</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="export-form-group">
+                    <label class="export-form-label">Date Range (Optional)</label>
+                    <div class="export-form-row">
+                        <div class="export-form-col">
+                            <input type="date" name="start_date" class="export-form-input" placeholder="Start Date">
+                        </div>
+                        <div class="export-form-col">
+                            <input type="date" name="end_date" class="export-form-input" placeholder="End Date">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="export-form-group">
+                    <label class="export-form-label">File Format</label>
+                    <div class="export-radio-group">
+                        <label class="export-radio-label">
+                            <input type="radio" name="format" value="excel" checked>
+                            <span class="export-radio-custom"></span>
+                            Excel (.xlsx)
+                        </label>
+                        <label class="export-radio-label">
+                            <input type="radio" name="format" value="csv">
+                            <span class="export-radio-custom"></span>
+                            CSV (.csv)
+                        </label>
+                    </div>
+                </div>
+
+                <div class="export-modal-footer">
+                    <button type="button" class="export-secondary-btn" id="cancelOrganizationExport">Cancel</button>
+                    <button type="button" class="export-primary-btn" id="confirmOrganizationExport">
+                        <i class='bx bx-download'></i> Export
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>

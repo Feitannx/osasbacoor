@@ -4562,3 +4562,104 @@ window.closeOrganizationRenewModal = closeOrganizationRenewModal;
 window.calculateRenewValidUntil = calculateRenewValidUntil;
 window.handleRenewFileSelection = handleRenewFileSelection;
 window.toggleRenewOrganizationRequirements = toggleRenewOrganizationRequirements;
+
+// ----------------------------------------------------- Export Organization Function ----------------------------------
+document.addEventListener('DOMContentLoaded', function() {
+    const exportBtn = document.getElementById('export-organization-btn');
+    const exportModal = document.getElementById('exportOrganizationModal');
+    const cancelExportBtn = document.getElementById('cancelOrganizationExport');
+    const confirmExportBtn = document.getElementById('confirmOrganizationExport');
+    const closeBtn = document.getElementById('closeOrganizationExport');
+    const exportForm = document.getElementById('exportOrganizationForm');
+    const exportOptions = document.querySelectorAll('input[name="export_option"]');
+    const customOptions = document.getElementById('customOrganizationOptions');
+
+    if (exportBtn) {
+        exportBtn.addEventListener('click', function() {
+            exportModal.classList.add('is-active');
+            document.body.style.overflow = 'hidden';
+        });
+    }
+
+    function closeExportModal() {
+        exportModal.classList.remove('is-active');
+        document.body.style.overflow = 'auto';
+        // Reset form
+        exportForm.reset();
+        customOptions.style.display = 'none';
+        // Remove hidden inputs
+        const hiddenInputs = exportForm.querySelectorAll('input[type="hidden"]');
+        hiddenInputs.forEach(input => {
+            if (input.name !== 'csrfmiddlewaretoken') {
+                input.remove();
+            }
+        });
+    }
+
+    if (closeBtn) closeBtn.addEventListener('click', closeExportModal);
+    if (cancelExportBtn) cancelExportBtn.addEventListener('click', closeExportModal);
+
+    window.addEventListener('click', function(event) {
+        if (event.target === exportModal) {
+            closeExportModal();
+        }
+    });
+
+    exportOptions.forEach(option => {
+        option.addEventListener('change', function() {
+            if (this.value === 'custom') {
+                customOptions.style.display = 'block';
+            } else {
+                customOptions.style.display = 'none';
+            }
+        });
+    });
+
+    if (confirmExportBtn) {
+        confirmExportBtn.addEventListener('click', function() {
+            const selectedOption = document.querySelector('input[name="export_option"]:checked').value;
+
+            if (selectedOption === 'filtered') {
+                // Get current filter values from the organization table
+                const searchValue = document.getElementById('organizationSearch')?.value || '';
+                if (searchValue) {
+                    addHiddenInput(exportForm, 'search', searchValue);
+                }
+
+                const typeValue = document.getElementById('organizationTypeFilter')?.value || '';
+                if (typeValue && typeValue !== 'all') {
+                    addHiddenInput(exportForm, 'type_filter', typeValue);
+                }
+
+                const statusValue = document.getElementById('organizationStatusFilter')?.value || '';
+                if (statusValue && statusValue !== 'all') {
+                    addHiddenInput(exportForm, 'status_filter', statusValue);
+                }
+            }
+
+            this.classList.add('btn-loading');
+            this.disabled = true;
+
+            setTimeout(() => {
+                exportForm.submit();
+                closeExportModal();
+
+                this.classList.remove('btn-loading');
+                this.disabled = false;
+            }, 500);
+        });
+    }
+
+    function addHiddenInput(form, name, value) {
+        const existingInput = form.querySelector(`input[name="${name}"]`);
+        if (existingInput) {
+            existingInput.remove();
+        }
+
+        const input = document.createElement('input');
+        input.type = 'hidden';
+        input.name = name;
+        input.value = value;
+        form.appendChild(input);
+    }
+});

@@ -465,14 +465,14 @@
                     <div class="form-group">
                         <label for="{{ form.password1.id_for_label }}">Password <span class="required">*</span></label>
                         {{ form.password1 }}
-                        <div class="password-requirements">
+                        <div class="password-requirements" id="passwordRequirements">
                             <p>Password must contain:</p>
-                            <ul>
-                                <li>At least 8 characters</li>
-                                <li>Small Letter</li>
-                                <li>Capital Letter</li>
-                                <li>A Number</li>
-                                <li>Special Character</li>
+                            <ul id="passwordRequirementList">
+                                <li id="req-length">At least 8 characters</li>
+                                <li id="req-lowercase">Small Letter</li>
+                                <li id="req-uppercase">Capital Letter</li>
+                                <li id="req-number">A Number</li>
+                                <li id="req-special">Special Character</li>
                             </ul>
                         </div>
                         {% if form.password1.errors %}
@@ -654,6 +654,16 @@ function showToast(message, type) {
 // Enhanced File Upload Functionality
 document.addEventListener('DOMContentLoaded', function() {
     initializeFileUploads();
+
+    // Remove auto-focus from username field
+    const usernameField = document.getElementById('id_username');
+    if (usernameField) {
+        usernameField.removeAttribute('autofocus');
+        usernameField.blur();
+    }
+
+    // Initialize password requirements checker
+    initializePasswordChecker();
 });
 
 function initializeFileUploads() {
@@ -812,6 +822,65 @@ function simulateUploadProgress(fileType) {
             progressText.textContent = `Uploading... ${width}%`;
         }
     }, 20);
+}
+
+// Password Requirements Checker
+function initializePasswordChecker() {
+    const passwordInput = document.getElementById('id_password1');
+    const reqLength = document.getElementById('req-length');
+    const reqLowercase = document.getElementById('req-lowercase');
+    const reqUppercase = document.getElementById('req-uppercase');
+    const reqNumber = document.getElementById('req-number');
+    const reqSpecial = document.getElementById('req-special');
+
+    passwordInput.addEventListener('input', function() {
+        const password = this.value;
+
+        // Check length (at least 8 characters)
+        if (password.length >= 8) {
+            reqLength.textContent = '✓ At least 8 characters';
+            reqLength.className = 'valid';
+        } else {
+            reqLength.textContent = '✗ At least 8 characters';
+            reqLength.className = 'invalid';
+        }
+
+        // Check for lowercase letter
+        if (/[a-z]/.test(password)) {
+            reqLowercase.textContent = '✓ Small Letter';
+            reqLowercase.className = 'valid';
+        } else {
+            reqLowercase.textContent = '✗ Small Letter';
+            reqLowercase.className = 'invalid';
+        }
+
+        // Check for uppercase letter
+        if (/[A-Z]/.test(password)) {
+            reqUppercase.textContent = '✓ Capital Letter';
+            reqUppercase.className = 'valid';
+        } else {
+            reqUppercase.textContent = '✗ Capital Letter';
+            reqUppercase.className = 'invalid';
+        }
+
+        // Check for number
+        if (/[0-9]/.test(password)) {
+            reqNumber.textContent = '✓ A Number';
+            reqNumber.className = 'valid';
+        } else {
+            reqNumber.textContent = '✗ A Number';
+            reqNumber.className = 'invalid';
+        }
+
+        // Check for special character
+        if (/[!@#$%^&*(),.?":{}|<>]/.test(password)) {
+            reqSpecial.textContent = '✓ Special Character';
+            reqSpecial.className = 'valid';
+        } else {
+            reqSpecial.textContent = '✗ Special Character';
+            reqSpecial.className = 'invalid';
+        }
+    });
 }
 
 document.addEventListener('DOMContentLoaded', function() {
@@ -1006,6 +1075,40 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 });
 </script>
+
+<style>
+/* Password requirements styling - only one icon appears */
+.password-requirements ul {
+    list-style: none;
+    padding: 0;
+    margin: 5px 0 0 0;
+}
+
+.password-requirements ul li {
+    padding: 2px 0;
+    font-size: 0.85rem;
+    transition: all 0.3s ease;
+}
+
+.password-requirements ul li.valid {
+    color: #4CAF50;
+}
+
+.password-requirements ul li.invalid {
+    color: #f44336;
+}
+
+/* Remove any pseudo-element icons that might cause duplication */
+.password-requirements ul li::before {
+    content: none !important;
+}
+
+/* Remove auto-focus from username field */
+#id_username:focus {
+    outline: 2px solid #4CAF50;
+    outline-offset: 2px;
+}
+</style>
 
 {% include 'core/footer.html' %}
 {% endblock %}
