@@ -1436,7 +1436,7 @@ class SDSPageEditView(LoginRequiredMixin, UserPassesTestMixin, UpdateView):
     success_url = reverse_lazy('dashboard')
 
     def test_func(self):
-        return self.request.user.is_superuser or self.request.user.user_type == 1
+        return self.request.user.is_superuser or self.request.user.user_type == 1 or self.request.user.user_type == 10
 
     def get_object(self):
         return SDSPageContent.objects.first()

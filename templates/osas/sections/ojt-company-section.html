@@ -82,7 +82,7 @@
                     {% endif %}
                 </select>
             </div>
-            {% if request.user.is_superuser or request.user.user_type == 1 or request.user.user_type == 16 %}
+            {% if request.user.is_superuser or request.user.user_type == 1 or request.user.user_type == 13 or request.user.user_type == 16 %}
             <button class="primary-btn" onclick="openCompanyCreateModal()"><i class="ri-add-line"></i> Add Company</button>
             {% endif %}
             {% if request.user.is_superuser or request.user.user_type == 1 or request.user.user_type == 13 or request.user.user_type == 16 %}
